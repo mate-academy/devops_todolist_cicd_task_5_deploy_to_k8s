@@ -1,11 +1,10 @@
+mysql:
+  namespace: mysql-staging
+
 todoapp:
   namespace: todoapp-staging
   image:
     repository: nook17n1/todoapp
-
-
-mysql:
-  namespace: mysql-staging
 
   resources:
     requests:
@@ -19,9 +18,9 @@ mysql:
     minReplicas: 2
     maxReplicas: 5
     cpu:
-      avarageUtilization: 70
+      averageUtilization: 70
     memory:
-      avarageUtilization: 70
+      averageUtilization: 70
 
   volumes:
     persistentVolume:

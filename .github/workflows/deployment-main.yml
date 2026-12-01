@@ -83,10 +83,14 @@ jobs:
     - name: Debug on failure
       if: failure()
       run: |
+        echo "=== Namespaces ==="
+        kubectl get namespaces
+
+        echo "=== All pods ==="
         kubectl get pods -A
-        kubectl describe pod -n todoapp -l app.kubernetes.io/name=todoapp
-        kubectl logs -n todoapp deploy/todoapp-todoapp --all-containers --tail=100
-        kubectl logs -n todoapp deploy/todoapp-todoapp --previous --tail=100 || true
-        kubectl get events -n todoapp --sort-by=.lastTimestamp
-        kubectl get pods -n mysql
-        kubectl describe pod -n mysql mysql-0
+
+        echo "=== All deployments ==="
+        kubectl get deployments -A
+
+        echo "=== Events ==="
+        kubectl get events -A --sort-by=.lastTimestamp
