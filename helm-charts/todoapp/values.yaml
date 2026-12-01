@@ -4,8 +4,6 @@ mysql:
     MYSQL_USER: placeholder
     MYSQL_PASSWORD: placeholder
 
-commmon:
-  ENVIRONMENT: "Development"
 
 todoapp:
   namespace: todoapp
