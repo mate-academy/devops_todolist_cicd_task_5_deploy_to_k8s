@@ -1,0 +1,134 @@
+name: python-deployment
+run-name: ${{ github.actor }} - ${{ github.ref_name }}
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        description: 'Environment to deploy to'
+        type: string
+      version:
+        required: true
+        type: string
+      helm-values-path:
+        type: string
+        default: './todoapp/values.yaml'
+      helm-release-name:
+        default: todoapp
+        type: string
+      docker-image-name:
+        required: true
+        type: string
+
+jobs:
+  deploy-helm:
+    name: ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v4
+      with:
+        name: helm-package
+        path: .
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: helm-artifacts
+        path: .
+
+    - name: Set Up Helm
+      uses: azure/setup-helm@v4.2.0
+
+    - name: Set up Kubectl
+      uses: azure/setup-kubectl@v4
+
+    - name: Create kind cluster
+      uses: helm/kind-action@v1.10.0
+      with:
+        config: cluster.yml
+
+    - name: Check Deploy Helm to Development
+      run: |
+        helm install --dry-run --debug ${{ inputs.helm-release-name }} ./todoapp-*.tgz \
+        -f ${{ inputs.helm-values-path }} \
+        --set mysql.secrets.MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}" \
+        --set mysql.secrets.MYSQL_USER="${{ secrets.MYSQL_USER }}" \
+        --set mysql.secrets.MYSQL_PASSWORD="${{ secrets.MYSQL_PASSWORD }}" \
+        --set todoapp.secrets.SECRET_KEY="${{ secrets.TODOAPP_SECRET_KEY }}" \
+        --set todoapp.secrets.DB_PASSWORD="${{ secrets.TODOAPP_PASSWORD }}" \
+        --set todoapp.secrets.DB_NAME="${{ secrets.TODOAPP_NAME }}" \
+        --set todoapp.secrets.DB_USER="${{ secrets.TODOAPP_USER }}" \
+        --set todoapp.secrets.DB_HOST="${{ secrets.DB_HOST }}" \
+        --set todoapp.image.repository="${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.docker-image-name }}" \
+        --set todoapp.image.tag="${{ inputs.version }}"
+
+    - name: Deploy Helm to Development
+      run: |
+        helm upgrade --install --atomic --wait --timeout 300s --debug ${{ inputs.helm-release-name }} ./todoapp-*.tgz \
+        -f ${{ inputs.helm-values-path }} \
+        --set mysql.secrets.MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}" \
+        --set mysql.secrets.MYSQL_USER="${{ secrets.MYSQL_USER }}" \
+        --set mysql.secrets.MYSQL_PASSWORD="${{ secrets.MYSQL_PASSWORD }}" \
+        --set todoapp.secrets.SECRET_KEY="${{ secrets.TODOAPP_SECRET_KEY }}" \
+        --set todoapp.secrets.DB_PASSWORD="${{ secrets.TODOAPP_PASSWORD }}" \
+        --set todoapp.secrets.DB_NAME="${{ secrets.TODOAPP_NAME }}" \
+        --set todoapp.secrets.DB_USER="${{ secrets.TODOAPP_USER }}" \
+        --set todoapp.secrets.DB_HOST="${{ secrets.DB_HOST }}" \
+        --set todoapp.image.repository="${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.docker-image-name }}" \
+        --set todoapp.image.tag="${{ inputs.version }}"
+
+    - name: Debug on failure
+      if: failure()
+      run: |
+        echo "=== Nodes ==="
+        kubectl get nodes -o wide
+
+        echo "=== Namespaces ==="
+        kubectl get namespaces
+
+        echo "=== All pods ==="
+        kubectl get pods -A -o wide
+
+        echo "=== Deployments and StatefulSets ==="
+        kubectl get deployments,statefulsets -A
+
+        echo "=== Services ==="
+        kubectl get services -A
+
+        echo "=== HPA ==="
+        kubectl get hpa -A
+
+        echo "=== PVC ==="
+        kubectl get pvc -A
+
+        echo "=== Todoapp Deployment ==="
+        kubectl describe deployment todoapp-todoapp -n todoapp || true
+
+        echo "=== Todoapp Pods ==="
+        kubectl get pods -n todoapp -l app=todoapp -o wide || true
+
+        for pod in $(kubectl get pods -n todoapp -l app=todoapp -o name 2>/dev/null); do
+          echo "=== Describe $pod ==="
+          kubectl describe "$pod" -n todoapp || true
+
+          echo "=== Current logs $pod ==="
+          kubectl logs "$pod" -n todoapp --all-containers --tail=100 || true
+
+          echo "=== Previous logs $pod ==="
+          kubectl logs "$pod" -n todoapp --all-containers --previous --tail=100 || true
+        done
+
+        echo "=== MySQL StatefulSet ==="
+        kubectl describe statefulset mysql -n mysql || true
+
+        echo "=== MySQL Pods ==="
+        kubectl get pods -n mysql -o wide || true
+
+        echo "=== MySQL Logs ==="
+        kubectl logs statefulset/mysql -n mysql --all-containers --tail=100 || true
+
+        echo "=== All Events ==="
+        kubectl get events -A --sort-by=.lastTimestamp

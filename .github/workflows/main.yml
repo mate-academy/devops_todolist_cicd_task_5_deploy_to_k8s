@@ -9,7 +9,7 @@ on:
     branches: ["main"]
 
 env:
-  PythonVersion: 3.8
+  PythonVersion: 3.11
   DockerImageName: todoapp
 
 jobs:
@@ -20,10 +20,10 @@ jobs:
         working-directory: ./src
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python ${{ env.PythonVersion }}
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PythonVersion }}
 
@@ -118,3 +118,25 @@ jobs:
       with:
         name: helm-package
         path: ./*.tgz
+
+  deploy-helm-dev:
+    name: Deploy helm
+    uses: ./.github/workflows/deployment-main.yml
+    needs: [helm-ci, docker-ci]
+    secrets: inherit
+    with:
+      environment: development
+      version: ${{ github.sha }}
+      docker-image-name: ${{ vars.DOCKER_IMAGE_NAME }}
+
+  deploy-helm-staging:
+    name: Deploy helm
+    uses: ./.github/workflows/deployment-main.yml
+    needs: deploy-helm-dev
+    secrets: inherit
+    with:
+      environment: staging
+      version: ${{ github.sha }}
+      docker-image-name: ${{ vars.DOCKER_IMAGE_NAME }}
+      helm-values-path: ./todoapp/values/stg.yaml
+      helm-release-name: todoapp-staging
