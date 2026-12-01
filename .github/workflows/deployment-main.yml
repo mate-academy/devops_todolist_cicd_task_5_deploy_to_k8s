@@ -60,7 +60,7 @@ jobs:
         --set todoapp.secrets.SECRET_KEY="${{ secrets.TODOAPP_SECRET_KEY }}" \
         --set todoapp.secrets.DB_PASSWORD="${{ secrets.TODOAPP_PASSWORD }}" \
         --set todoapp.secrets.DB_NAME="${{ secrets.TODOAPP_NAME }}" \
-        --set todoapp.secrets.DB_USER="${{ secrets.TODOAPP_LOGINE }}" \
+        --set todoapp.secrets.DB_USER="${{ secrets.TODOAPP_USER }}" \
         --set todoapp.secrets.DB_HOST="${{ secrets.DB_HOST }}" \
         --set todoapp.image.repository="${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.docker-image-name }}" \
         --set todoapp.image.tag="${{ inputs.version }}"
@@ -75,7 +75,7 @@ jobs:
         --set todoapp.secrets.SECRET_KEY="${{ secrets.TODOAPP_SECRET_KEY }}" \
         --set todoapp.secrets.DB_PASSWORD="${{ secrets.TODOAPP_PASSWORD }}" \
         --set todoapp.secrets.DB_NAME="${{ secrets.TODOAPP_NAME }}" \
-        --set todoapp.secrets.DB_USER="${{ secrets.TODOAPP_LOGINE }}" \
+        --set todoapp.secrets.DB_USER="${{ secrets.TODOAPP_USER }}" \
         --set todoapp.secrets.DB_HOST="${{ secrets.DB_HOST }}" \
         --set todoapp.image.repository="${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.docker-image-name }}" \
         --set todoapp.image.tag="${{ inputs.version }}"
