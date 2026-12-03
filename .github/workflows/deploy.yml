@@ -1,0 +1,71 @@
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+      values_file:
+        required: false
+        type: string
+        default: values.yaml
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      CHART: ./helm-charts/todoapp
+      IMAGE_REPO: ${{ secrets.DOCKERHUB_USERNAME }}/todoapp
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      SECRET_KEY: ${{ secrets.SECRET_KEY }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          config: cluster.yml
+          cluster_name: kind-${{ inputs.environment }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4.2.0
+        with:
+          version: v3.16.4
+
+      - name: Helm dry run
+        run: |
+          helm install todoapp $CHART \
+            -f $CHART/${{ inputs.values_file }} \
+            --set todoapp.image.repository="$IMAGE_REPO" \
+            --set-string todoapp.image.tag="$IMAGE_TAG" \
+            --set-string todoapp.secrets.SECRET_KEY="$SECRET_KEY" \
+            --set-string todoapp.secrets.DB_PASSWORD="$DB_PASSWORD" \
+            --set-string mysql.secrets.MYSQL_PASSWORD="$DB_PASSWORD" \
+            --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD" \
+            --dry-run
+
+      - name: Helm upgrade --install
+        run: |
+          helm upgrade --install todoapp $CHART \
+            -f $CHART/${{ inputs.values_file }} \
+            --set todoapp.image.repository="$IMAGE_REPO" \
+            --set-string todoapp.image.tag="$IMAGE_TAG" \
+            --set-string todoapp.secrets.SECRET_KEY="$SECRET_KEY" \
+            --set-string todoapp.secrets.DB_PASSWORD="$DB_PASSWORD" \
+            --set-string mysql.secrets.MYSQL_PASSWORD="$DB_PASSWORD" \
+            --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD" \
+            --atomic \
+            --timeout 10m
+
+      - name: Check pods
+        if: always()
+        run: kubectl get pods -A
