@@ -6,10 +6,14 @@ image:
   tag: "8.0"
 port: 3306
 
+# Passwords are injected at deploy time from GitHub environment secrets
+# via Helm overrides in .github/workflows/deploy.yml:
+#   --set-string mysql.secrets.MYSQL_PASSWORD="$DB_PASSWORD"
+#   --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD"
 secrets:
-  MYSQL_ROOT_PASSWORD: 12345
+  MYSQL_ROOT_PASSWORD: ""
   MYSQL_USER: app_user
-  MYSQL_PASSWORD: 1234
+  MYSQL_PASSWORD: ""
 
 resources:
   requests:
