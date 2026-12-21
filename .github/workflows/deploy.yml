@@ -35,7 +35,7 @@ jobs:
 
       - name: Helm install dry run
         run: |
-          helm install todoapp ./helm-charts/todoapp \
+          helm install todoapp-validation ./helm-charts/todoapp \
             --namespace todoapp \
             --create-namespace \
             --dry-run --hide-secret \
@@ -69,5 +69,6 @@ jobs:
             --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}" \
             --set-string mysql.secrets.MYSQL_USER="${{ secrets.MYSQL_USER }}" \
             --set-string mysql.secrets.MYSQL_PASSWORD="${{ secrets.MYSQL_PASSWORD }}"
+
 
 

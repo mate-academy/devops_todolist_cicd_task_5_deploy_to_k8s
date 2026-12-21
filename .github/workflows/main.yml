@@ -70,6 +70,7 @@ jobs:
   docker-ci:
     name: Build and Push Image
     runs-on: ubuntu-latest
+    environment: development
     if: github.event_name == 'push'
     needs:
       - python-ci
@@ -112,5 +113,8 @@ jobs:
       image-tag: ${{ github.sha }}
       values-file: values/stg.yaml
     secrets: inherit
+
+
+
 
 
