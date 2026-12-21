@@ -11,7 +11,7 @@ on:
       - main
 
 env:
-  PythonVersion: "3.8"
+  PythonVersion: "3.11"
   DockerImageName: todoapp
 
 permissions:
@@ -112,4 +112,5 @@ jobs:
       image-tag: ${{ github.sha }}
       values-file: values/stg.yaml
     secrets: inherit
+
 
