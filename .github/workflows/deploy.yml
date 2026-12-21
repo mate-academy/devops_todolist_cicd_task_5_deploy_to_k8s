@@ -1,0 +1,74 @@
+name: Reusable Kubernetes Deployment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment
+        required: true
+        type: string
+      image-tag:
+        description: Docker image tag
+        required: true
+        type: string
+      values-file:
+        description: Helm values file
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1.12.0
+        with:
+          config: cluster.yml
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Helm install dry run
+        run: |
+          helm install todoapp-validation ./helm-charts/todoapp \
+            --namespace todoapp \
+            --create-namespace \
+            --dry-run --hide-secret \
+            -f ./helm-charts/todoapp/${{ inputs.values-file }} \
+            --set-string todoapp.image.repository="${{ secrets.DOCKERHUB_USERNAME }}/todoapp" \
+            --set-string todoapp.image.tag="${{ inputs.image-tag }}" \
+            --set-string todoapp.secrets.SECRET_KEY="${{ secrets.SECRET_KEY }}" \
+            --set-string todoapp.secrets.DB_NAME="${{ secrets.DB_NAME }}" \
+            --set-string todoapp.secrets.DB_USER="${{ secrets.DB_USER }}" \
+            --set-string todoapp.secrets.DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+            --set-string todoapp.secrets.DB_HOST="${{ secrets.DB_HOST }}" \
+            --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}" \
+            --set-string mysql.secrets.MYSQL_USER="${{ secrets.MYSQL_USER }}" \
+            --set-string mysql.secrets.MYSQL_PASSWORD="${{ secrets.MYSQL_PASSWORD }}"
+
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install todoapp ./helm-charts/todoapp \
+            --namespace todoapp \
+            --create-namespace \
+            --atomic \
+            --wait \
+            -f ./helm-charts/todoapp/${{ inputs.values-file }} \
+            --set-string todoapp.image.repository="${{ secrets.DOCKERHUB_USERNAME }}/todoapp" \
+            --set-string todoapp.image.tag="${{ inputs.image-tag }}" \
+            --set-string todoapp.secrets.SECRET_KEY="${{ secrets.SECRET_KEY }}" \
+            --set-string todoapp.secrets.DB_NAME="${{ secrets.DB_NAME }}" \
+            --set-string todoapp.secrets.DB_USER="${{ secrets.DB_USER }}" \
+            --set-string todoapp.secrets.DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
+            --set-string todoapp.secrets.DB_HOST="${{ secrets.DB_HOST }}" \
+            --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="${{ secrets.MYSQL_ROOT_PASSWORD }}" \
+            --set-string mysql.secrets.MYSQL_USER="${{ secrets.MYSQL_USER }}" \
+            --set-string mysql.secrets.MYSQL_PASSWORD="${{ secrets.MYSQL_PASSWORD }}"
+
+
+
