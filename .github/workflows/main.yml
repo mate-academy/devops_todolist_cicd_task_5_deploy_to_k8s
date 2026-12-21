@@ -3,6 +3,7 @@ name: python-deployment
 run-name: ${{ github.actor }} - ${{ github.ref_name }} - ${{ github.sha }}
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - your_name
@@ -113,6 +114,7 @@ jobs:
       image-tag: ${{ github.sha }}
       values-file: values/stg.yaml
     secrets: inherit
+
 
 
 
