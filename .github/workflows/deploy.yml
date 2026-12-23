@@ -1,0 +1,48 @@
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      values-file:
+        required: true
+        type: string
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: helm-package
+          path: .
+
+      - uses: azure/setup-helm@v4.2.0
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          config: cluster.yml
+
+      - name: Set Helm values
+        run: |
+          cat >> "$GITHUB_ENV" <<'EOF'
+          HELM_ARGS=-f ${{ inputs.values-file }} --set-string todoapp.image.repository=${{ secrets.DOCKERHUB_USERNAME }}/todoapp --set-string todoapp.image.tag=${{ github.sha }} --set-string mysql.secrets.MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }} --set-string mysql.secrets.MYSQL_USER=${{ secrets.MYSQL_USER }} --set-string mysql.secrets.MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }} --set-string todoapp.secrets.DB_USER=${{ secrets.MYSQL_USER }} --set-string todoapp.secrets.DB_PASSWORD=${{ secrets.MYSQL_PASSWORD }} --set-string todoapp.secrets.SECRET_KEY=${{ secrets.SECRET_KEY }}
+          EOF
+
+      - name: Dry run
+        run: helm install todoapp ./todoapp-*.tgz $HELM_ARGS --dry-run
+
+      - name: Deploy
+        run: helm upgrade --install todoapp ./todoapp-*.tgz $HELM_ARGS --atomic --timeout 10m
+
+      - name: Show state on failure
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl get events -A --sort-by=.lastTimestamp

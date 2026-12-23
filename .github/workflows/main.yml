@@ -4,9 +4,9 @@ run-name: ${{ github.actor }} - ${{ github.ref_name}} -${{ github.sha }}
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "add-deploy"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "add-deploy"]
 
 env:
   PythonVersion: 3.8
@@ -14,7 +14,7 @@ env:
 
 jobs:
   python-ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     defaults:
       run:
         working-directory: ./src
@@ -118,3 +118,20 @@ jobs:
       with:
         name: helm-package
         path: ./*.tgz
+
+  deploy-development:
+    needs: [docker-ci, helm-ci]
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+    with:
+      environment: development
+      values-file: helm-charts/todoapp/values.yaml
+
+  deploy-staging:
+    needs: deploy-development
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+    with:
+      environment: staging
+      values-file: helm-charts/todoapp/values/stg.yaml
+
