@@ -28,6 +28,8 @@ spec:
             memory: {{ .Values.todoapp.resources.limits.memory }}
             cpu: {{ .Values.todoapp.resources.limits.cpu }}
         env:
+        - name: ENGINE
+          value: "mysql.connector.django"
         - name: PYTHONUNBUFFERED
           valueFrom:
             configMapKeyRef:

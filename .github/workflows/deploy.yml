@@ -1,0 +1,122 @@
+name: helm-upgrade
+
+run-name: ${{ github.actor }} - ${{ github.ref_name }}
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        description: 'Environment to deploy to'
+        type: string
+      image-name:
+        required: true
+        description: 'Docker image repository'
+        type: string
+jobs:
+  deploy-helm:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    name: ${{ inputs.environment }}
+
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: helm-package
+        path: .
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: helm-artifacts
+        path: .
+
+    - name: Set up Helm
+      uses: azure/setup-helm@v4.2.0
+      with:
+        version: 'v3.17.3'
+
+    - name: Download cluster configuration
+      uses: actions/download-artifact@v4
+      with:
+        name: cluster-config
+        path: .
+
+    - name: Create kind cluster
+      uses: helm/kind-action@v1.15.2
+      with:
+        version: v0.33.0
+        config: ./cluster.yml
+
+    - name: Select environment values
+      env:
+        DEPLOY_ENV: ${{ inputs.environment }}
+
+      run: |
+        if [ "$DEPLOY_ENV" = "staging" ]; then
+          echo "VALUES_FILE=./todoapp/values/stg.yaml" >> "$GITHUB_ENV"
+        else
+          echo "VALUES_FILE=./todoapp/values.yaml" >> "$GITHUB_ENV"
+        fi
+
+    - name: Helm dry-run
+      run: helm install todoapp ./*.tgz --dry-run --hide-secret
+
+    - name: Deploy Helm chart
+      env:
+        MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+        MYSQL_USER: ${{ secrets.MYSQL_USER }}
+        MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+        SECRET_KEY: ${{ secrets.SECRET_KEY }}
+        DB_NAME: ${{ secrets.DB_NAME }}
+        DB_USER: ${{ secrets.DB_USER }}
+        DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        DB_HOST: ${{ secrets.DB_HOST }}
+        IMAGE_NAME: ${{ inputs.image-name }}
+        IMAGE_TAG: ${{ github.sha }}
+      run: |
+        for key in MYSQL_ROOT_PASSWORD MYSQL_USER MYSQL_PASSWORD SECRET_KEY DB_NAME DB_USER DB_PASSWORD DB_HOST; do
+          if [ -z "${!key}" ]; then
+            echo "::error::Missing secret: $key"
+            exit 1
+          fi
+        done
+
+        echo "All required secrets are available"
+        (
+          while true; do
+            sleep 15
+
+            echo "=== POD STATUS ==="
+            kubectl get pods -A || true
+
+            echo "=== MYSQL LOGS ==="
+            kubectl logs -n mysql mysql-0 --tail=30 || true
+            kubectl logs -n mysql mysql-0 --previous --tail=30 || true
+
+            echo "=== DJANGO LOGS ==="
+            kubectl logs -n todoapp -l app=todoapp --tail=30 || true
+            kubectl logs -n todoapp -l app=todoapp --previous --tail=30 || true
+          done
+        ) &
+        MONITOR_PID=$!
+        trap 'kill "$MONITOR_PID" 2>/dev/null || true' EXIT
+        helm upgrade --install --atomic --timeout 5m todoapp ./todoapp-*.tgz \
+            -f "$VALUES_FILE" \
+          --set-string mysql.secrets.MYSQL_ROOT_PASSWORD="$MYSQL_ROOT_PASSWORD" \
+          --set-string mysql.secrets.MYSQL_USER="$MYSQL_USER" \
+          --set-string mysql.secrets.MYSQL_PASSWORD="$MYSQL_PASSWORD" \
+          --set-string todoapp.secrets.SECRET_KEY="$SECRET_KEY" \
+          --set-string todoapp.secrets.DB_NAME="$DB_NAME" \
+          --set-string todoapp.secrets.DB_USER="$DB_USER" \
+          --set-string todoapp.secrets.DB_PASSWORD="$DB_PASSWORD" \
+          --set-string todoapp.secrets.DB_HOST="$DB_HOST" \
+          --set-string todoapp.image.repository="$IMAGE_NAME" \
+          --set-string todoapp.image.tag="$IMAGE_TAG"
+
+
+
+
+
+
+
+
